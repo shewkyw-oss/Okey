@@ -159,12 +159,12 @@ S.fix??={};/* düzeltilen maçlar: id -> {hits,bs,rs}; asıl kayıt yerinde duru
 /* ORTAK VERİ TABANI
    O: sunucudaki maçların bu telefondaki kopyası, internetsiz de açılır. KUY: sunucuya henüz ulaşmamış yeni maçlar.
    Bir maç ancak sunucu onaylayınca KUY'dan çıkar; aynı kayıt iki kez gönderilse de sunucu bir kez yazar. */
-const SUNUCU=location.hostname==='localhost'?'http://localhost:8787':'https://SUNUCU-ADRESI';
+const SUNUCU=location.hostname==='localhost'?'http://localhost:8787':'https://okey-2027.okeyskor.workers.dev';
 const oku=(k,y)=>{try{return JSON.parse(localStorage.getItem(k))??y}catch{return y}},yazD=(k,d)=>{try{localStorage.setItem(k,JSON.stringify(d));return true}catch{return false}};
 let O=oku('okey-ortak',{rev:0,m:{}}),KUY=oku('okey-kuyruk',[]),BAG=null,ESU=null,HANE=6;
 const istek=async(yol,y='GET',g)=>{let c;try{c=await fetch(SUNUCU+yol,{method:y,cache:'no-store',signal:AbortSignal.timeout(12000),headers:{...(g&&{'Content-Type':'application/json'}),...(S.pv&&S.pv!==1&&{Authorization:'Bearer '+S.pv})},body:g&&JSON.stringify(g)})}catch{BAG=false;throw{ag:1,message:'İnternet bağlantısı yok.'}}
   const j=await c.json().catch(()=>({}));BAG=c.status<500;if(c.ok)return j;if(c.status===401&&S.pv&&yol!=='/giris'){S.me=null;delete S.pv;save()}throw{kod:c.status,ag:c.status>=500||c.status===429,message:j.hata||'Sunucuya ulaşılamadı.'}};
-const isle=m=>{if(O.m[m.id]?.rev>m.rev)return;m.sil?delete O.m[m.id]:O.m[m.id]=m};
+const isle=m=>{if(O.m[m.id]?.rev>m.rev)return;if(!m.sil){m.bs=score(m.hits,1);m.rs=score(m.hits,2)}m.sil?delete O.m[m.id]:O.m[m.id]=m};
 /* kuyruktaki maçları gönderir, sonra sunucudaki yenilikleri alır; aynı anda tek eşleme çalışır */
 const esle=()=>ESU??=(async()=>{let d=false;try{
   for(const k of KUY.filter(x=>!x.hata)){try{const c=await istek('/mac','POST',k);isle(c.mac);KUY=KUY.filter(x=>x.id!==k.id);d=true}catch(e){if(e.ag)throw e;k.hata=e.message;d=true}yazD('okey-ortak',O);yazD('okey-kuyruk',KUY)}

@@ -52,7 +52,9 @@ async function yol(ist, env) {
   if (m === 'GET' && u.pathname === '/maclar') {
     const rev = Math.max(0, parseInt(u.searchParams.get('rev')) || 0);
     const { results } = await db.prepare('SELECT * FROM mac WHERE rev > ? ORDER BY rev').bind(rev).all();
-    return { rev: results.at(-1)?.rev ?? rev, maclar: results.map(disa) };
+    /* bütün liste istenince satırlar çözülmeden birleştirilir, ücretsiz planın işlemci sınırı için */
+    const satir = x => x.silindi ? `{"id":"${x.id}","rev":${x.rev},"sil":1}` : `{"id":"${x.id}","rev":${x.rev},"date":"${x.tarih}","time":"${x.saat}","z":${x.zaman},"b":${x.b},"r":${x.r},"hits":${x.eller}}`;
+    return `{"rev":${results.at(-1)?.rev ?? rev},"maclar":[${results.map(satir).join()}]}`;
   }
   if (m === 'POST' && u.pathname === '/mac') {
     const g = await govde(ist), k = kadro(g), z = Date.now();
@@ -65,8 +67,7 @@ async function yol(ist, env) {
     await sinir(db, 'mac', ip, 60 * DK, 60, 200, 'Çok fazla kayıt geldi, biraz sonra tekrar dene.');
     const zaman = Number.isSafeInteger(g.z) && g.z > z - 30 * GUN && g.z <= z ? g.z : z, sure = g.aktar ? 3650 * GUN : 15 * DK;
     /* aynı maç iki telefonda birden kaydedildiyse ikincisi yazılmaz; kontrol ve yazma tek komuttur */
-    await db.prepare(`INSERT INTO mac (id,tarih,saat,zaman,b,r,eller,iz,rev,eklendi) SELECT ?1,?2,?3,?4,?5,?6,?7,?8,${YENIREV},?9
-      WHERE NOT EXISTS (SELECT 1 FROM mac WHERE tarih=?2 AND iz=?8 AND silindi=0 AND ABS(zaman-?4) < ?10) ON CONFLICT(id) DO NOTHING`)
+    await db.prepare('INSERT INTO mac (id,tarih,saat,zaman,b,r,eller,iz,rev,eklendi) SELECT ?1,?2,?3,?4,?5,?6,?7,?8,' + YENIREV + ',?9 WHERE NOT EXISTS (SELECT 1 FROM mac WHERE tarih=?2 AND iz=?8 AND silindi=0 AND ABS(zaman-?4) < ?10) ON CONFLICT(id) DO NOTHING')
       .bind(g.id, g.date, g.time ?? '', zaman, k.b, k.r, k.eller, k.iz, z, sure).run();
     const y = await bul(g.id); if (y) return { mac: disa(y) };
     const es = await db.prepare('SELECT * FROM mac WHERE tarih=? AND iz=? AND silindi=0 ORDER BY ABS(zaman-?) LIMIT 1').bind(g.date, k.iz, zaman).first();
@@ -79,9 +80,9 @@ async function yol(ist, env) {
     if (!e) red(404, 'Maç bulunamadı.');
     if (e.silindi) return { mac: disa(e) };
     await db.batch([
-      db.prepare('INSERT INTO gecmis (mac,islem,onceki,zaman) SELECT id,?,json_object(\'b\',b,\'r\',r,\'eller\',eller),? FROM mac WHERE id=?').bind(k ? 'duzelt' : 'sil', z, e.id),
-      k ? db.prepare(`UPDATE mac SET b=?,r=?,eller=?,iz=?,rev=${YENIREV} WHERE id=?`).bind(k.b, k.r, k.eller, k.iz, e.id)
-        : db.prepare(`UPDATE mac SET silindi=1,rev=${YENIREV} WHERE id=?`).bind(e.id)]);
+      db.prepare("INSERT INTO gecmis (mac,islem,onceki,zaman) SELECT id,?,json_object('b',b,'r',r,'eller',eller),? FROM mac WHERE id=?").bind(k ? 'duzelt' : 'sil', z, e.id),
+      k ? db.prepare('UPDATE mac SET b=?,r=?,eller=?,iz=?,rev=' + YENIREV + ' WHERE id=?').bind(k.b, k.r, k.eller, k.iz, e.id)
+        : db.prepare('UPDATE mac SET silindi=1,rev=' + YENIREV + ' WHERE id=?').bind(e.id)]);
     return { mac: disa(await bul(e.id)) };
   }
   if (m === 'POST' && u.pathname === '/giris') {
@@ -114,7 +115,8 @@ export default {
     if (ist.method === 'OPTIONS') return new Response(null, { status: 204, headers: bas });
     try {
       if (ist.method !== 'GET' && !izin) red(403, 'Bu sayfadan yazılamaz.');
-      return new Response(JSON.stringify(await yol(ist, env)), { headers: bas });
+      const c = await yol(ist, env);
+      return new Response(typeof c === 'string' ? c : JSON.stringify(c), { headers: bas });
     } catch (e) {
       if (!(e instanceof Hata)) console.error(e);
       return new Response(JSON.stringify({ hata: e instanceof Hata ? e.message : 'Sunucuda bir sorun oldu, tekrar dene.' }), { status: e.kod || 500, headers: bas });
