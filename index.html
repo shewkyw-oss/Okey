@@ -5,10 +5,10 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" id="thc" content="#f7f1e3">
 <meta name="color-scheme" content="light dark">
-<link rel="manifest" href="manifest.webmanifest?v=4">
-<link rel="apple-touch-icon" href="ikon-180.png?v=3">
-<link rel="icon" type="image/png" sizes="48x48" href="favicon-48.png?v=3">
-<link rel="icon" type="image/png" sizes="192x192" href="ikon-192.png?v=3">
+<link rel="manifest" href="manifest.webmanifest?v=5">
+<link rel="apple-touch-icon" href="ikon-180.png?v=4">
+<link rel="icon" type="image/png" sizes="48x48" href="favicon-48.png?v=4">
+<link rel="icon" type="image/png" sizes="192x192" href="ikon-192.png?v=4">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Okey 2027">
@@ -173,6 +173,8 @@ const inSea=s=>all().filter(m=>s==='all'||m.date.startsWith(s));
 /* Yalnızca Şevki şifreyle girer. Şifre burada özet olarak durur; sayfa içi denetimdir, gerçek güvenlik sağlamaz. */
 const SIFRELI='Şevki',OZET=2520337317,oz=s=>{let h=2166136261;for(let i=0;i<5000;i++)for(const c of'okey|'+s)h=Math.imul(h^c.charCodeAt(0),16777619)>>>0;return h};
 if(S.me===SIFRELI&&!S.pv)S.me=null;
+/* giriş bu cihazda hatırlanır; tarayıcıdan kaydı yer açmak için silmemesi istenir */
+const kalici=()=>{try{navigator.storage?.persist?.().catch(()=>{})}catch{}};if(S.me)kalici();
 const admin=()=>S.me==='Şevki';
 const seg=(a,o,cur)=>`<div class="seg">${o.map(([k,l])=>`<button id="${a}-${k}" data-a="${a}" data-k="${k}" aria-pressed="${k==cur}">${l}</button>`).join('')}</div>`;
 const seas=()=>`<div style="padding:4px 16px 0">${seg('sea',[['2027','2027'],['2026','2026'],['all','Tümü']],season())}</div>`;
@@ -331,7 +333,7 @@ const ACT={
   ask(k){if(!admin())return;const m=all().find(x=>x.id===k);if(m.date!==today())return onayla(mac1(m)+'. Bu maç silinecek, puanlar yeniden hesaplanacak.',()=>sil(k),()=>ACT.match(k));sheet(`<div class="copb">${COP}</div><h2 style="text-align:center">Maç silinsin mi?</h2><p style="text-align:center">Puanlar yeniden hesaplanır.</p><div class="two"><button class="btn" data-a="close">Vazgeç</button><button class="btn sil" data-a="kill" data-k="${k}">${COP}Maçı sil</button></div>`)},
   kill(k){if(admin()&&all().find(x=>x.id===k)?.date===today())sil(k);else dlg.close()},
   who(n){const c=calc(inSea(season())),x=c.s[n];sheet(`<h2>${n}</h2><p>${sg(x.pt)} puan, ${x.w} galibiyet, ${x.l} mağlubiyet</p><svg id="ch2" height="230" role="img" aria-label="${n} puan grafiği"></svg><div class="tb"><table class="pl6"><thead><tr>${HN.st+HN.ok+HN.tr+HN.tl+HN.jp+HN.tv}</tr></thead><tr><td class="p">${x.st}<td class="p">${x.ok}<td class="p">${x.tr}<td class="p">${x.tl}<td class="p">${x.jp}<td class="p">${x.tv}</tr></table></div><button class="btn dark" data-a="close" style="width:100%">Kapat</button>`);chart($('ch2'),c,n,1)},
-  iam(k){U.pin='';U.hata=false;if(k&&k!==SIFRELI){S.me=k;U.who=null}else U.who=k||null},pin(k){if(k==='x')U.pin=U.pin.slice(0,-1);else U.pin+=k;U.hata=false;if(U.pin.length>=4){if(oz(U.pin)===OZET){S.me=U.who;S.pv=1;U.who=null}else U.hata=true;U.pin=''}},
+  iam(k){U.pin='';U.hata=false;if(k&&k!==SIFRELI){S.me=k;U.who=null;kalici()}else U.who=k||null},pin(k){if(k==='x')U.pin=U.pin.slice(0,-1);else U.pin+=k;U.hata=false;if(U.pin.length>=4){if(oz(U.pin)===OZET){S.me=U.who;S.pv=1;U.who=null;kalici()}else U.hata=true;U.pin=''}},
   out(){TAMAM='';S.me=null;delete S.pv;U.day=null;U.yil=null;U.sea=null},sw(k){S[k]=!S[k]},tryn(){note('Maç sonucu','Şevki ve Sinan: 21\nÖmer ve Cevat: -3\nJapon oldu!')},
   gece(){S.gece=!S.gece},
   reset(){if(admin())onayla('Bu telefonda girilen bütün maçlar, düzeltmeler ve silmeler geri alınacak. 2026 arşivi ilk haline döner.',()=>{S.add=[];S.del=[];S.fix={};S.eski={};S.tabs.forEach(fresh);U.day=null;U.yil=null;dlg.close()})}};
