@@ -168,17 +168,21 @@ const istek=async(yol,y='GET',g)=>{let c;try{c=await fetch(SUNUCU+yol,{method:y,
 const isle=m=>{if(O.m[m.id]?.rev>m.rev)return;if(!m.sil){m.bs=score(m.hits,1);m.rs=score(m.hits,2)}m.sil?delete O.m[m.id]:O.m[m.id]=m};
 /* kuyruktaki maçları gönderir, sonra sunucudaki yenilikleri alır; aynı anda tek eşleme çalışır */
 const esle=()=>ESU??=(async()=>{let d=false;try{
-  for(const k of KUY.filter(x=>!x.hata)){try{const c=await istek('/mac','POST',k);isle(c.mac);KUY=KUY.filter(x=>x.id!==k.id);d=true}catch(e){if(e.ag)throw e;k.hata=e.message;d=true}yazD('okey-ortak',O);yazD('okey-kuyruk',KUY)}
+  for(const k of KUY.filter(x=>!x.hata&&!x.benzer)){try{const c=await istek('/mac','POST',{...k,v:2});if(c.benzer){isle(c.benzer);k.benzer=c.benzer.id}else{isle(c.mac);KUY=KUY.filter(x=>x.id!==k.id)}d=true}catch(e){if(e.ag)throw e;k.hata=e.message;d=true}yazD('okey-ortak',O);yazD('okey-kuyruk',KUY)}
   const ilk=!O.rev,c=await istek('/maclar?rev='+O.rev),y=c.maclar.filter(m=>!m.sil&&!O.m[m.id]&&m.date===today());if(c.maclar.length){c.maclar.forEach(isle);O.rev=c.rev;yazD('okey-ortak',O);d=true}
   if(!ilk&&S.n1&&y.length){const m=y.at(-1);note('Maç sonucu',`${m.b.join(' ve ')}: ${m.bs}\n${m.r.join(' ve ')}: ${m.rs}${japon(m)?'\nJapon oldu!':''}`)}
   }catch(e){if(!e.ag&&!e.kod)console.error(e)}finally{ESU=null}return d})();
 const esCiz=()=>{const b=BAG;return esle().then(d=>{if((d||b!==BAG)&&!KAY)draw()})};
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}};
 let U={tab:'mac',yil:null,sea:null,view:1,line:null,pin:'',who:null,eskis:'',yenis:'',day:null,rep:false};
-const all=()=>[...Object.values(O.m),...KUY.filter(k=>!O.m[k.id])].sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:a.z-b.z);
+const all=()=>[...Object.values(O.m),...KUY.filter(k=>!O.m[k.id]&&!k.benzer)].sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:a.z-b.z);
 /* eskiden yalnızca bu telefona yazılmış maçlar ve Şevki'nin düzeltmeleri */
 const yerel=()=>S.add.map(m=>({...m,...S.fix[m.id]})),yerelIs=()=>admin()?[...S.del.filter(k=>k[0]==='g'&&O.m[k]),...Object.keys(S.fix).filter(k=>k[0]==='g'&&O.m[k])]:[];
-const kutu=()=>{const b=KUY.filter(k=>!k.hata).length,h=KUY.filter(k=>k.hata),n=yerel().length,i=yerelIs().length;return(b?`<div class="past" role="status"><span>${b} maç bu telefonda bekliyor, internet gelince gönderilir.</span><button id="gonder" data-a="esle">Şimdi gönder</button></div>`:BAG===false?'<div class="past" role="status"><span>Ortak listeye bağlanılamadı. Son alınan maçlar görünüyor.</span><button id="gonder" data-a="esle">Tekrar dene</button></div>':'')+h.map(k=>`<div class="past"><span>${mac1(k)} kaydedilmedi: ${k.hata}</span><button data-a="kuysil" data-k="${k.id}">Kaldır</button></div>`).join('')+(n||i?`<div class="past"><span>Bu telefonda ortak listede olmayan ${[n&&n+' maç',i&&i+' düzeltme'].filter(Boolean).join(' ve ')} var.</span><button id="tasi" data-a="tasi">İncele</button></div>`:'')};
+/* Aynı gün, aynı eşler ve aynı eller (sırası ve rengi farklı olabilir): büyük ihtimalle aynı maç ikinci kez giriliyor */
+const izi=m=>m.date+'|'+[m.b,m.r].map(t=>[...t].sort().join()).sort().join('|')+'|'+m.hits.map(h=>h.player+h.pts).sort().join();
+const benzerSor=()=>{const k=KUY.find(x=>x.benzer);if(!k)return dlg.close();const e=all().find(m=>m.id===k.benzer)??all().find(m=>izi(m)===izi(k));
+  sheet(`<h2>Bu maç zaten kayıtlı olabilir</h2><p>${k.date===today()?'Bugün':nice(k.date)} aynı takımlarla, aynı ellerle bir maç kaydedilmiş${e?.time?' (saat '+e.time+')':''}.</p>${e?`<div>${row(e).replace('<button','<div').replace('</button>','</div>').replace('data-a="match"','')}</div>${log(e.hits)}`:''}<div style="display:grid;gap:8px"><button class="btn dark" id="bhay" data-a="bhay" data-k="${k.id}">Aynı maç, kaydetme</button><button class="btn" id="byine" data-a="byine" data-k="${k.id}">Farklı maç, yine de kaydet</button></div>`)};
+const kutu=()=>{const b=KUY.filter(k=>!k.hata&&!k.benzer).length,q=KUY.find(k=>k.benzer),h=KUY.filter(k=>k.hata),n=yerel().length,i=yerelIs().length;return(b?`<div class="past" role="status"><span>${b} maç bu telefonda bekliyor, internet gelince gönderilir.</span><button id="gonder" data-a="esle">Şimdi gönder</button></div>`:BAG===false?'<div class="past" role="status"><span>Ortak listeye bağlanılamadı. Son alınan maçlar görünüyor.</span><button id="gonder" data-a="esle">Tekrar dene</button></div>':'')+(q?'<div class="past" role="status"><span>Aynı gün iki kez girilmiş gibi görünen bir maç kararını bekliyor.</span><button id="benz" data-a="benz">İncele</button></div>':'')+h.map(k=>`<div class="past"><span>${mac1(k)} kaydedilmedi: ${k.hata}</span><button data-a="kuysil" data-k="${k.id}">Kaldır</button></div>`).join('')+(n||i?`<div class="past"><span>Bu telefonda ortak listede olmayan ${[n&&n+' maç',i&&i+' düzeltme'].filter(Boolean).join(' ve ')} var.</span><button id="tasi" data-a="tasi">İncele</button></div>`:'')};
 /* Başlıktan seçilen yıl bütün ekranlara uygulanır. 'Tümü' yalnızca İstatistikler ve Profil'de vardır. */
 /* içinde bulunulan sezon; yıl seçimi hep bununla açılır */
 const BU=()=>''+Math.max(2027,new Date().getFullYear());
@@ -292,7 +296,7 @@ let KAY=false,TAMAM='',BEK=false,tt;
 const dolum=(id,f)=>{save();const b=$('save'),kim=b.previousElementSibling.textContent,az=matchMedia('(prefers-reduced-motion:reduce)').matches,t0=performance.now(),SURE=1300;KAY=true;clearTimeout(tt);
   let bit=0;const yet=()=>{bit||=performance.now()};(ESU??Promise.resolve()).then(esle).then(yet,yet);
   b.outerHTML='<div class="yuk" id="yuk" role="progressbar" aria-label="Maç kaydediliyor" aria-valuemin="0" aria-valuemax="100"><span>Kaydediliyor</span><b>%0</b><u><i></i></u></div>';const y=$('yuk');y.closest('.act').classList.add('bek');
-  const bitir=()=>{KAY=false;const k=KUY.find(x=>x.id===id);BEK=!!k;TAMAM=k?.hata?'':kim;draw();$('tam')?.classList.add('yeni');if(!k)f();if(TAMAM)tt=setTimeout(kapat,BEK?4500:2200)};
+  const bitir=()=>{KAY=false;const k=KUY.find(x=>x.id===id);BEK=!!k;TAMAM=k?.hata||k?.benzer?'':kim;draw();if(k?.benzer)benzerSor();$('tam')?.classList.add('yeni');if(!k)f();if(TAMAM)tt=setTimeout(kapat,BEK?4500:2200)};
   const adim=()=>{const x=Math.min(1,(performance.now()-t0)/SURE);let n=Math.round((x<.55?x*1.2:.66+(x-.55)*.7556)*100);if(az)n=Math.floor(n/25)*25;if(!bit)n=Math.min(n,90);y.setAttribute('aria-valuenow',n);y.children[1].textContent='%'+n;y.querySelector('i').style.width=n+'%'};
   const iv=setInterval(()=>{adim();if(performance.now()-t0>=SURE+150&&(bit&&performance.now()-bit>=150||performance.now()-t0>9000)){clearInterval(iv);bitir()}},33)};
 const kapat=()=>{const e=$('tam'),son=()=>{TAMAM='';draw()};if(!e||matchMedia('(prefers-reduced-motion:reduce)').matches)return son();
@@ -332,7 +336,7 @@ const ACT={
   save(ok){if(!yazar())return;const gun=theDay()[0],bugun=gun===today(),t=T(),bs=score(t.hits,1),rs=score(t.hits,2);if(bs>=0&&rs>=0)return;if(all().some(m=>m.id===t.id))return fresh(t);
     if(!bugun&&ok!==SIFRELI)return onayla(`${nice(gun)}: ${t.p.slice(0,2).join(' ve ')} ${bs}, ${t.p.slice(2).join(' ve ')} ${rs}. Bu maç kaydedilecek.`,()=>{dlg.close();ACT.save(SIFRELI)});
     const y=gun.slice(0,4),king=()=>{const r=calc(inSea(y)).rank[0];return r.pl&&r.pt>0?r:null},old=king(),d=new Date();
-    KUY.push({id:t.id,z:+d,date:gun,time:bugun?d.getHours()+':'+String(d.getMinutes()).padStart(2,'0'):'',b:t.p.slice(0,2),r:t.p.slice(2),bs,rs,hits:t.hits});if(!yazD('okey-kuyruk',KUY)){KUY.pop();return note('Maç kaydedilemedi','Telefonda yer kalmamış olabilir. Girdiğin eller duruyor, tekrar dene.')}const son=t.id;fresh(t);const k=king(),nk=k&&old?.n!==k.n;
+    const yeni={id:t.id,z:+d,date:gun,time:bugun?d.getHours()+':'+String(d.getMinutes()).padStart(2,'0'):'',b:t.p.slice(0,2),r:t.p.slice(2),bs,rs,hits:t.hits},es=all().find(m=>izi(m)===izi(yeni));if(es)yeni.benzer=es.id;KUY.push(yeni);if(!yazD('okey-kuyruk',KUY)){KUY.pop();return note('Maç kaydedilemedi','Telefonda yer kalmamış olabilir. Girdiğin eller duruyor, tekrar dene.')}const son=t.id;fresh(t);if(es){save();return benzerSor()}const k=king(),nk=k&&old?.n!==k.n;
     dolum(son,()=>{if(S.n2&&nk)note('Yeni kral',`${k.n} (${sg(k.pt)})`)})},
   new(){if(!yazar())return;const t=T();if(!t.hits.length){t.p=['','','',''];return fresh(t)}sheet(`<h2>Bu maç silinsin mi?</h2><p>Girilen ${t.hits.length} el kaydedilmeden silinir.</p><div class="two"><button class="btn" data-a="close">Vazgeç</button><button class="btn dark" data-a="wipe">Sil, yeniden başla</button></div>`)},
   wipe(){if(yazar())fresh(T());dlg.close()},close(){dlg.close()},
@@ -357,6 +361,8 @@ const ACT={
     try{KAY=true;const c=await istek('/giris','POST',U.eskis?{sifre:U.eskis,yeni:p}:{sifre:p});if(c.yeni)U.eskis=p;else{S.me=U.who;S.pv=c.anahtar;U.who=null;U.eskis=U.yenis='';HANE=6;kalici()}}catch(e){U.hata=e.message;if(e.kod===409){U.eskis=U.yenis='';HANE=6}}finally{KAY=false}},
   out(){TAMAM='';if(S.pv)istek('/cikis','POST',{}).catch(()=>{});S.me=null;delete S.pv;U.day=null;U.yil=null;U.sea=null},sw(k){S[k]=!S[k]},tryn(){note('Maç sonucu','Şevki ve Sinan: 21\nÖmer ve Cevat: -3\nJapon oldu!')},
   gece(){S.gece=!S.gece},
+  benz(){benzerSor()},bhay(k){ACT.kuysil(k);dlg.close();note('Kaydedilmedi','Listedeki maç duruyor, ikinci kez eklenmedi.')},
+  async byine(k){const m=KUY.find(x=>x.id===k);dlg.close();if(!m)return;delete m.benzer;m.yine=1;yazD('okey-kuyruk',KUY);await(ESU??0);await esle();if(O.m[k])note('Maç kaydedildi',`${m.b.join(' ve ')} ile ${m.r.join(' ve ')}`)},
   esle(){esCiz()},kuysil(k){KUY=KUY.filter(x=>x.id!==k);yazD('okey-kuyruk',KUY)},
   tasi(){const l=yerel(),i=yerelIs().length;sheet(`<h2>Ortak listeye ekle</h2><p>Bunlar daha önce yalnızca bu telefona kaydedilmiş. Ortak listede aynısı varsa ikinci kez yazılmaz.</p><div class="tb"><dl>${l.map(m=>`<div><dt>${nice(m.date)}${m.time?', '+m.time:''}</dt><dd>${m.bs} : ${m.rs}</dd><p>${m.b.join(' ve ')} ile ${m.r.join(' ve ')}</p></div>`).join('')}${i?`<div><dt>2026 düzeltmesi ve silmesi</dt><dd>${i}</dd></div>`:''}</dl></div><div class="two"><button class="btn" data-a="tasima">Ekleme</button><button class="btn dark" data-a="tasiek">Ekle</button></div>`)},
   /* yedek, yanlış karara karşı telefonda kalır */

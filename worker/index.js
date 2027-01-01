@@ -23,7 +23,8 @@ function kadro(g) {
   const eller = hits.map(h => ({ player: h.player, pts: h.pts, team: h.team }));
   const bitti = h => puan(h, 1) < 0 || puan(h, 2) < 0;
   if (!bitti(eller) || bitti(eller.slice(0, -1))) red(400, 'Maç tam bitmemiş ya da fazla el var.');
-  const iz = [...b].sort().join() + '|' + [...r].sort().join() + '|' + eller.map(h => P.indexOf(h.player) + '.' + h.pts).join();
+  /* maçın izi: renk, oturma ve el sırası fark etmez; aynı eşler aynı elleri attıysa iz aynıdır */
+  const iz = [b, r].map(t => [...t].sort().join()).sort().join('|') + '|' + eller.map(h => P.indexOf(h.player) + '.' + h.pts).sort().join();
   return { b: JSON.stringify(b), r: JSON.stringify(r), eller: JSON.stringify(eller), iz };
 }
 const disa = x => { if (x.silindi) return { id: x.id, rev: x.rev, sil: 1 }; const hits = JSON.parse(x.eller); return { id: x.id, rev: x.rev, date: x.tarih, time: x.saat, z: x.zaman, b: JSON.parse(x.b), r: JSON.parse(x.r), hits, bs: puan(hits, 1), rs: puan(hits, 2) }; };
@@ -65,13 +66,13 @@ async function yol(ist, env) {
     /* birkaç gün payı, internetsiz girilip sonradan gönderilen maçlar içindir */
     if ((g.date < gunStr(z - 3 * GUN) || g.date > gunStr(z)) && !(await yonetici(ist, db))) red(403, 'Bu güne yalnızca Şevki skor girebilir.');
     await sinir(db, 'mac', ip, 60 * DK, 60, 200, 'Çok fazla kayıt geldi, biraz sonra tekrar dene.');
-    const zaman = Number.isSafeInteger(g.z) && g.z > z - 30 * GUN && g.z <= z ? g.z : z, sure = g.aktar ? 3650 * GUN : 15 * DK;
-    /* aynı maç iki telefonda birden kaydedildiyse ikincisi yazılmaz; kontrol ve yazma tek komuttur */
+    const zaman = Number.isSafeInteger(g.z) && g.z > z - 30 * GUN && g.z <= z ? g.z : z, sure = g.yine ? 0 : g.aktar || g.v ? 3650 * GUN : 15 * DK;
+    /* aynı gün aynı maç varsa yazılmaz, kişiye sorulur (benzer); yine=1 gelirse yazılır. Kontrol ve yazma tek komuttur */
     await db.prepare('INSERT INTO mac (id,tarih,saat,zaman,b,r,eller,iz,rev,eklendi) SELECT ?1,?2,?3,?4,?5,?6,?7,?8,' + YENIREV + ',?9 WHERE NOT EXISTS (SELECT 1 FROM mac WHERE tarih=?2 AND iz=?8 AND silindi=0 AND ABS(zaman-?4) < ?10) ON CONFLICT(id) DO NOTHING')
       .bind(g.id, g.date, g.time ?? '', zaman, k.b, k.r, k.eller, k.iz, z, sure).run();
     const y = await bul(g.id); if (y) return { mac: disa(y) };
     const es = await db.prepare('SELECT * FROM mac WHERE tarih=? AND iz=? AND silindi=0 ORDER BY ABS(zaman-?) LIMIT 1').bind(g.date, k.iz, zaman).first();
-    return es ? { mac: disa(es), ayni: 1 } : red(503, 'Kayıt yazılamadı, tekrar dene.');
+    return es ? g.v && !g.aktar ? { benzer: disa(es) } : { mac: disa(es), ayni: 1 } : red(503, 'Kayıt yazılamadı, tekrar dene.');
   }
   const t = u.pathname.match(/^\/mac\/([a-z0-9]{1,40})$/);
   if (t && (m === 'PUT' || m === 'DELETE')) {
