@@ -1,0 +1,11 @@
+name = "okey-2027"
+main = "index.js"
+compatibility_date = "2026-12-01"
+
+[vars]
+IZINLI = "https://shewkyw-oss.github.io"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "okey-2027"
+database_id = "KURULUMDA-YAZILACAK"
